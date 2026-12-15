@@ -108,3 +108,57 @@ def test_select_nested_path_keeps_non_dict_parent_value():
     }
 
     assert _apply_select(body, "/redfish/v1/Systems/1?$select=Members/Name") == body
+
+
+_COLLECTION = {
+    "@odata.id": "/redfish/v1/Systems",
+    "@odata.type": "#ComputerSystemCollection.ComputerSystemCollection",
+    "Name": "Computer System Collection",
+    "Members@odata.count": 2,
+    "Members": [
+        {
+            "@odata.id": "/redfish/v1/Systems/1",
+            "Id": "1",
+            "Name": "one",
+            "PowerState": "On",
+        },
+        {
+            "@odata.id": "/redfish/v1/Systems/2",
+            "Id": "2",
+            "Name": "two",
+            "PowerState": "Off",
+        },
+    ],
+}
+
+
+def test_select_on_a_collection_projects_its_members():
+    """The selected names are properties of the members, not of the collection."""
+    assert _apply_select(_COLLECTION, "/redfish/v1/Systems?$select=Id,Name") == {
+        "@odata.id": "/redfish/v1/Systems",
+        "@odata.type": "#ComputerSystemCollection.ComputerSystemCollection",
+        "Name": "Computer System Collection",
+        "Members@odata.count": 2,
+        "Members": [
+            {"@odata.id": "/redfish/v1/Systems/1", "Id": "1", "Name": "one"},
+            {"@odata.id": "/redfish/v1/Systems/2", "Id": "2", "Name": "two"},
+        ],
+    }
+
+
+def test_select_on_a_collection_keeps_reference_only_members():
+    body = {
+        "@odata.id": "/redfish/v1/Systems",
+        "@odata.type": "#ComputerSystemCollection.ComputerSystemCollection",
+        "Name": "Computer System Collection",
+        "Members@odata.count": 1,
+        "Members": [{"@odata.id": "/redfish/v1/Systems/1"}],
+    }
+
+    assert _apply_select(body, "/redfish/v1/Systems?$select=Id") == body
+
+
+def test_select_of_members_returns_the_collection_as_sent():
+    assert (
+        _apply_select(_COLLECTION, "/redfish/v1/Systems?$select=Members") == _COLLECTION
+    )

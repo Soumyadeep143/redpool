@@ -160,6 +160,26 @@ def _project(body: Any, tree: dict[str, Any]) -> Any:
     return result
 
 
+def _project_collection(body: dict[str, Any], tree: dict[str, Any]) -> dict[str, Any]:
+    """Apply a selection tree to each member of a resource collection.
+
+    The selected names are properties of the resources the collection holds, so the
+    collection's own properties stay as they arrived. A collection response shall
+    always carry ``Members`` and ``Members@odata.count`` (Redfish Specification,
+    resource collection requests), and a BMC that already applied the selection
+    returns them, so projecting the collection document itself would empty it.
+    A client that selects ``Members`` gets the collection as it arrived.
+    """
+    result = dict(body)
+    if "Members" in tree:
+        return result
+    result["Members"] = [
+        _project(member, tree) if isinstance(member, dict) else member
+        for member in body["Members"]
+    ]
+    return result
+
+
 def _apply_select(body: Any, path: str) -> Any:
     """Honor ``$select`` by projecting selected properties recursively.
 
@@ -181,6 +201,9 @@ def _apply_select(body: Any, path: str) -> Any:
 
     if not tree:
         return body
+
+    if isinstance(body.get("Members"), list):
+        return _project_collection(body, tree)
 
     return _project(body, tree)
 
